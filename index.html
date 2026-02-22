@@ -1,0 +1,939 @@
+<html lang="pt-BR"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roleta VIP - Preço Progressivo</title>
+    <link rel="stylesheet" href="https://zetacf.net/assets/css/evento-roleta-new.css">
+    <link rel="stylesheet" href="https://zetacf.net/assets/css/open-popup.css">
+    <link rel="stylesheet" href="https://zetacf.net/assets/css/storage-popup.css">
+    <link rel="stylesheet" href="https://zetacf.net/assets/css/history-popup.css">
+    
+    <style>
+        .open-popup { display: none; }
+        .open-popup.show { display: flex; }
+        .storage-popup { display: none; }
+        .storage-popup.show { display: block; }
+        .history-popup { display: none; }
+        .history-popup.show { display: block; }
+        
+        /* Efeito de brilho no item */
+        .slot-item {
+            transition: all 0.1s ease;
+            will-change: transform, filter, box-shadow;
+        }
+        
+        .slot-item.selecting {
+            filter: brightness(1.5) drop-shadow(0 0 20px #ffd700);
+            transform: scale(1.05);
+            z-index: 100;
+        }
+        
+        .slot-item.selecting .slot-bg {
+            border-color: #ffd700 !important;
+            box-shadow: 0 0 30px #ffd700, inset 0 0 30px #ffd700 !important;
+        }
+        
+        .slot-item.selecting .item-image img {
+            filter: drop-shadow(0 0 15px #ffd700);
+            animation: pulseItem 0.3s ease-in-out;
+        }
+        
+        @keyframes pulseItem {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .slot-cursor {
+            filter: drop-shadow(0 0 30px #ffd700);
+            animation: cursorPulse 1.5s infinite;
+        }
+        
+        @keyframes cursorPulse {
+            0% { filter: drop-shadow(0 0 10px #ffd700); }
+            50% { filter: drop-shadow(0 0 40px #ffd700); }
+            100% { filter: drop-shadow(0 0 10px #ffd700); }
+        }
+        
+        .slot-obtained-overlay { display: none; }
+        .slot-item.obtained .slot-obtained-overlay { display: block; }
+        
+        .btn-stop { display: none; }
+        
+        /* Preço na interface */
+        .spin-price {
+            color: #ffd700;
+            font-size: 14px;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Áudio Elements -->
+    <audio id="tickSound" preload="auto" style="display: none;">
+        <source src="https://zetacf.net/assets/audio/UI_Gacha_SlowSpin.wav" type="audio/wav">
+    </audio>
+    <audio id="winSound" preload="auto" style="display: none;">
+        <source src="https://zetacf.net/assets/audio/UI_Gacha_Select.wav" type="audio/wav">
+    </audio>
+
+    <!-- Container Principal da Roleta -->
+    <div class="gacha-container" id="rouletteContainer">
+        <!-- Background Principal -->
+        <div class="gacha-background">
+            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Background.png" alt="Roleta Background" class="bg-image">
+        </div>
+
+        <!-- Área de Informações do Usuário -->
+        <div class="user-info-area">
+            <div class="black-bg"></div>
+            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Sapphire_Big.png" alt="Safira" class="sapphire-icon">
+            <div class="sapphire-text" id="sapphireDisplay">Gema Azul: 394</div>
+            <button class="btn-buy-sapphire" id="buySapphireBtn">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/bt_plusBig_Up.png" alt="Comprar" class="plus-image">
+            </button>
+        </div>
+
+        <!-- Texto da Temporada -->
+        <div class="season-info">Season: 31/01 - 28/02</div>
+
+        <!-- Imagem Promocional Central -->
+        <div class="promotion-item">
+            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/PromotionImage_01.png" alt="Promoção" class="promotion-image">
+        </div>
+
+        <!-- Botões Superiores Direitos -->
+        <div class="top-buttons">
+            <button class="btn-record" onclick="openHistoryPopup()">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/bt_return_up.png" alt="Histórico" class="btn-bg">
+                <div class="btn-content">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Promote_icon.png" alt="Ícone" class="btn-icon">
+                    <span>Histórico</span>
+                </div>
+            </button>
+            
+            <button class="btn-storage" onclick="openStoragePopup()">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/bt_return_up.png" alt="Storage" class="btn-bg">
+                <div class="btn-content">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Storage_icon.png" alt="Ícone" class="btn-icon">
+                    <span>Transferir</span>
+                </div>
+            </button>
+        </div>
+
+        <!-- Botão de Ajuda -->
+        <button class="btn-help">
+            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Help_Up.png" alt="Ajuda" class="help-image">
+        </button>
+
+        <!-- Slots da Roleta -->
+        <div class="gacha-slots" id="gachaSlots">
+                    <div class="slot-item slot-1 rarity-ss " data-slot="1" data-reward-id="70">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4978.png" alt=""></div>
+                            <div class="item-name">AK-47-Anjo</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-2 rarity-ss " data-slot="2" data-reward-id="71">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4935.png" alt=""></div>
+                            <div class="item-name">M4A1-S-Anjo</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-3 rarity-s " data-slot="3" data-reward-id="72">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4249.png" alt=""></div>
+                            <div class="item-name">Barrett M82A1-Iron Shark CF App</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-4 rarity-s " data-slot="4" data-reward-id="73">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4250.png" alt=""></div>
+                            <div class="item-name">M4A1-Gu Tian Le</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-5 rarity-s " data-slot="5" data-reward-id="74">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_3149.png" alt=""></div>
+                            <div class="item-name">COP.357-Baby Elephant</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-6 rarity-s " data-slot="6" data-reward-id="75">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_3147.png" alt=""></div>
+                            <div class="item-name">Elephant Gatling Gun-Infernal Dragon</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-7 rarity-s obtained" data-slot="7" data-reward-id="76">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4997.png" alt=""></div>
+                            <div class="item-name">Chakram-Rank Match Raimbow</div>
+                            <div class="item-duration">Permanente</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-8 rarity-b " data-slot="8" data-reward-id="80">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_110.png" alt=""></div>
+                            <div class="item-name">Lente Tripla</div>
+                            <div class="item-duration">7 dias</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-9 rarity-b " data-slot="9" data-reward-id="81">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_346.png" alt=""></div>
+                            <div class="item-name">Distintivo Plus</div>
+                            <div class="item-duration">2 dias</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-10 rarity-b " data-slot="10" data-reward-id="82">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4663.png" alt=""></div>
+                            <div class="item-name">Óculos Elite</div>
+                            <div class="item-duration">7 dias</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-11 rarity-b " data-slot="11" data-reward-id="83">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_1462.png" alt=""></div>
+                            <div class="item-name">Munição Infinita ZM</div>
+                            <div class="item-duration">7 dias</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-12 rarity-c obtained" data-slot="12" data-reward-id="77">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_4671.png" alt=""></div>
+                            <div class="item-name">Caixa - National League 1EA</div>
+                            <div class="item-duration">1 ea</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-13 rarity-c obtained" data-slot="13" data-reward-id="78">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_2806.png" alt=""></div>
+                            <div class="item-name">Caixa - Ultimate Gold 2 1EA</div>
+                            <div class="item-duration">1 ea</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                
+                    <div class="slot-item slot-14 rarity-c " data-slot="14" data-reward-id="79">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_947.png" alt=""></div>
+                            <div class="item-name">Caixa - Umaking 1EA</div>
+                            <div class="item-duration">1 ea</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                </div>
+
+        <!-- Cursor de Seleção -->
+        <div class="slot-cursor">
+            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Slot/slotbg_Select.PNG" alt="Cursor">
+        </div>
+
+        <!-- Botões Inferiores -->
+        <div class="bottom-buttons">
+            <button class="btn-refresh" id="refreshBtn" onclick="resetWheel()">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/B_Open_UP.png" alt="Reset" class="btn-image">
+                <div class="btn-text">Resetar: <span id="resetCount">5/10</span></div>
+            </button>
+            
+            <button class="btn-chain" id="spinBtn" onclick="spinWheel()" style="display: block;">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/A_Open_UP.png" alt="Abrir" class="btn-image">
+                <div class="btn-content">
+                    <div class="btn-text">Abra 1 vez</div>
+                    <div class="btn-price" id="spinPrice">4<img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Sapphire.png" alt="Safira" class="sapphire-small"></div>
+                </div>
+            </button>
+            
+            <button class="btn-stop" id="stopBtn" onclick="stopSpin()" style="display: none;">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/STOP_UP.png" alt="Parar" class="btn-image">
+                <div class="btn-text">PARAR</div>
+            </button>
+        </div>
+
+        <!-- Lista de Vencedores -->
+        <div class="winner-list">
+            <button class="winner-toggle">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/ListBTN_Up.png" alt="Lista" class="list-btn-image">
+            </button>
+            <div class="winner-text" id="winnerText">Itens transferidos para o inventário do jogo!</div>
+        </div>
+
+        <!-- Open Popup -->
+        <div class="open-popup" id="openPopup" style="display: none;">
+            <div class="open-bg"></div>
+            <div class="result-title">Resultado</div>
+            <div class="result-msg" id="resultMsg">Recompensa transferida para o baú temporário</div>
+            <div class="result-error"></div>
+            <div class="slot-window" id="resultSlot">
+                <div class="slot-item rarity-c" style="position:absolute;top:0;left:0;width:285px;height:160px;">
+                    <div class="slot-bg"></div>
+                    <div class="slot-content">
+                        <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_2806.png" alt=""></div>
+                        <div class="item-name">Caixa - Ultimate Gold 2 1EA</div>
+                        <div class="item-duration">1 ea</div>
+                    </div>
+                </div>
+            </div>
+            <div class="open-sprite"></div>
+            <button class="btn-close" onclick="closePopup()">
+                <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/B_Open_UP.png" class="btn-img" alt="Aceitar">
+                <span class="btn-label">Aceitar</span>
+            </button>
+        </div>
+        
+        <!-- Storage Popup -->
+        <div class="storage-popup" id="storagePopup" style="display: none;">
+            <div class="popup-overlay"></div>
+            <div class="popup-container">
+                <div class="popup-bg">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/POPUP/POPUPBG2.png" alt="Popup BG" class="popup-bg-image">
+                </div>
+                
+                <div class="popup-title-bg">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/POPUP/Title_BG2.png" alt="Title BG" class="title-bg-image">
+                    <div class="popup-title">Baú Temporário</div>
+                </div>
+                
+                <button class="btn-close" onclick="closeStoragePopup()">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/Close_Up.png" alt="Fechar" class="close-image">
+                </button>
+                
+                <div class="storage-content">
+                    <div class="storage-inner-bg"></div>
+                    
+                    <div class="search-area">
+                        <div class="search-bg">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/bg_search.png" alt="Search BG" class="search-bg-image">
+                        </div>
+                        <input type="text" class="search-input" id="searchInput" placeholder="Buscar item...">
+                        <button class="btn-search" onclick="searchItems()">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/bt_search_up.png" alt="Buscar" class="search-btn-image">
+                        </button>
+                    </div>
+                    
+                    <div class="filter-area">
+                        <div class="filter-bg">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/bg_search.png" alt="Filter BG" class="filter-bg-image">
+                        </div>
+                        <select class="filter-select" id="filterType" onchange="filterItems()">
+                            <option value="">Todos os Tipos</option>
+                            <option value="weapon">Armas</option>
+                            <option value="character">Personagens</option>
+                            <option value="spray">Sprays</option>
+                            <option value="other">Outros</option>
+                        </select>
+                    </div>
+                    
+                    <div class="sort-area">
+                        <div class="sort-bg">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/bg_search.png" alt="Sort BG" class="sort-bg-image">
+                        </div>
+                        <select class="sort-select" id="sortType" onchange="sortItems()">
+                            <option value="name">Nome</option>
+                            <option value="date">Data</option>
+                            <option value="rarity">Raridade</option>
+                        </select>
+                    </div>
+                    
+                    <div class="decompose-info">
+                        <div class="decompose-current">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Sapphire_Big.png" alt="Decompose Point" class="decompose-icon">
+                            <span class="decompose-text">Gema Azul: <span class="decompose-count" id="decomposeGems">394</span></span>
+                        </div>
+                    </div>
+                    
+                    <div class="slots-area">
+                        <div class="storage-slots" id="storageSlots"></div>
+                    </div>
+                    
+                    <div class="storage-scrollbar">
+                        <div class="scrollbar-bg">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/Scroll.png" alt="Scrollbar BG" class="scrollbar-bg-image">
+                        </div>
+                        <div class="scrollbar-handle">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/ScrollPoint.png" alt="Scroll Handle" class="scrollbar-handle-image">
+                        </div>
+                    </div>
+                    
+                    <div class="selection-counter">
+                        <span class="selected-count" id="selectedCount">0/12</span>
+                    </div>
+                    
+                    <div class="top-buttons">
+                        <button class="btn-decompose-list">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/bt_list_2_up.png" alt="Lista" class="list-btn-image">
+                        </button>
+                        
+                        <button class="btn-help-guide">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/Help_Up.png" alt="Ajuda" class="help-btn-image">
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bottom-area">
+                    <div class="pre-decompose-info">
+                        <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Sapphire_Big.png" alt="Pre Decompose Point" class="pre-decompose-icon">
+                        <span class="pre-decompose-text">Pontos recebidos: <span class="pre-decompose-count" id="preDecomposeCount">0</span></span>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn-decompose" id="decomposeBtn" onclick="decomposeItems()" disabled="">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/POPUP/POPUPA_02_Up.png" alt="Decompor" class="action-btn-image">
+                            <span class="btn-text">Desmontar</span>
+                        </button>
+                        
+                        <button class="btn-move-inventory" id="moveBtn" onclick="moveToInventory()" disabled="">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/POPUP/POPUPA_02_Up.png" alt="Mover" class="action-btn-image">
+                            <span class="btn-text">Transferir</span>
+                        </button>
+                    </div>
+                    
+                    <div class="select-all-area">
+                        <span class="select-all-text">Selec Tudo</span>
+                        <button class="btn-select-all" onclick="toggleSelectAll()">
+                            <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/CheckBigOff.png" alt="Select All" class="select-all-image" id="selectAllImage">
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Popup -->
+        <div class="history-popup" id="historyPopup">
+            <div class="popup-container">
+                <div class="popup-title-bg">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/POPUP/Title_BG.png" alt="Title BG" class="title-bg-image">
+                </div>
+                
+                <div class="popup-title">Histórico</div>
+                
+                <div class="popup-bg">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/POPUP/POPUPBG.png" alt="Popup BG" class="popup-bg-image">
+                </div>
+                
+                <button class="btn-close" onclick="closeHistoryPopup()">
+                    <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/Close_Up.png" alt="Fechar" class="close-image">
+                </button>
+                
+                <div class="history-content">
+                    <div class="history-inner-bg"></div>
+                    <div class="info-message" id="noHistoryMessage">
+                        <p>O histórico é resetado quando a temporada acabar</p>
+                    </div>
+                    <div class="history-list" id="historyList"></div>
+                </div>
+                
+                <div class="pagination-area">
+                    <button class="btn-prev-page" id="btnPrevPage" onclick="prevPage()" disabled="">
+                        <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/L_arrow_UP.png" alt="Anterior" class="arrow-image">
+                    </button>
+                    
+                    <div class="page-number">
+                        <span id="pageInfo">1/1</span>
+                    </div>
+                    
+                    <button class="btn-next-page" id="btnNextPage" onclick="nextPage()" disabled="">
+                        <img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/R_arrow_UP.png" alt="Próxima" class="arrow-image">
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== DADOS DOS ITENS ====================
+        const WHEEL_ITEMS = [
+            { id: 70, name: "AK-47-Anjo", image: "4978", duration: "Permanente", rarity: "ss", type: "weapon", value: 50 },
+            { id: 71, name: "M4A1-S-Anjo", image: "4935", duration: "Permanente", rarity: "ss", type: "weapon", value: 50 },
+            { id: 72, name: "Barrett M82A1-Iron Shark CF App", image: "4249", duration: "Permanente", rarity: "s", type: "weapon", value: 30 },
+            { id: 73, name: "M4A1-Gu Tian Le", image: "4250", duration: "Permanente", rarity: "s", type: "weapon", value: 30 },
+            { id: 74, name: "COP.357-Baby Elephant", image: "3149", duration: "Permanente", rarity: "s", type: "weapon", value: 30 },
+            { id: 75, name: "Elephant Gatling Gun-Infernal Dragon", image: "3147", duration: "Permanente", rarity: "s", type: "weapon", value: 30 },
+            { id: 76, name: "Chakram-Rank Match Raimbow", image: "4997", duration: "Permanente", rarity: "s", type: "weapon", value: 30 },
+            { id: 80, name: "Lente Tripla", image: "110", duration: "7 dias", rarity: "b", type: "other", value: 10 },
+            { id: 81, name: "Distintivo Plus", image: "346", duration: "2 dias", rarity: "b", type: "other", value: 10 },
+            { id: 82, name: "Óculos Elite", image: "4663", duration: "7 dias", rarity: "b", type: "other", value: 10 },
+            { id: 83, name: "Munição Infinita ZM", image: "1462", duration: "7 dias", rarity: "b", type: "other", value: 10 },
+            { id: 77, name: "Caixa - National League 1EA", image: "4671", duration: "1 ea", rarity: "c", type: "other", value: 5 },
+            { id: 78, name: "Caixa - Ultimate Gold 2 1EA", image: "2806", duration: "1 ea", rarity: "c", type: "other", value: 5 },
+            { id: 79, name: "Caixa - Umaking 1EA", image: "947", duration: "1 ea", rarity: "c", type: "other", value: 5 }
+        ];
+
+        // ==================== ESTADO GLOBAL ====================
+        let userGems = 400;
+        let obtainedItems = [];
+        let inventoryItems = [];
+        let historyItems = [];
+        let isSpinning = false;
+        let spinInterval = null;
+        let currentSlot = 1;
+        let spinCount = 0;
+        let targetSlot = null;
+        let resetCount = 5;
+        let selectedSlots = [];
+        
+        // NOVO: Contador de giros e preço progressivo
+        let spinCounter = 0;
+        let currentPrice = 1;
+
+        // ==================== FUNÇÕES DE ÁUDIO ====================
+        function playTick() {
+            const tick = document.getElementById('tickSound');
+            if (tick) {
+                tick.currentTime = 0;
+                tick.play().catch(e => console.log('Tick error:', e));
+            }
+        }
+
+        function playWin() {
+            const win = document.getElementById('winSound');
+            if (win) {
+                win.currentTime = 0;
+                win.play().catch(e => console.log('Win error:', e));
+            }
+        }
+
+        // ==================== FUNÇÕES DE PREÇO ====================
+        function updatePrice() {
+            // Preço progressivo: 1,1,1,2,4,8,16,32,64...
+            if (spinCounter < 3) {
+                currentPrice = 1;
+            } else {
+                currentPrice = Math.pow(2, spinCounter - 3);
+            }
+            document.querySelector('.btn-price').innerHTML = currentPrice + '<img src="https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/Sapphire.png" alt="Safira" class="sapphire-small">';
+        }
+
+        function resetPrice() {
+            spinCounter = 0;
+            currentPrice = 1;
+            updatePrice();
+        }
+
+        // ==================== FUNÇÕES DE INICIALIZAÇÃO ====================
+        function initializeWheel() {
+            const slotsContainer = document.getElementById('gachaSlots');
+            slotsContainer.innerHTML = '';
+            
+            WHEEL_ITEMS.forEach((item, index) => {
+                const slotNumber = index + 1;
+                const isObtained = obtainedItems.includes(item.id);
+                
+                const slotHtml = `
+                    <div class="slot-item slot-${slotNumber} rarity-${item.rarity} ${isObtained ? 'obtained' : ''}" data-slot="${slotNumber}" data-reward-id="${item.id}">
+                        <div class="slot-bg"></div>
+                        <div class="slot-content">
+                            <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_${item.image}.png" alt=""></div>
+                            <div class="item-name">${item.name}</div>
+                            <div class="item-duration">${item.duration}</div>
+                        </div>
+                        <div class="slot-obtained-overlay"><img class="obtained-tag" src="assets/images/Roleta/VIP/GachaType_B/tag_Obtained.PNG"></div>
+                    </div>
+                `;
+                
+                slotsContainer.innerHTML += slotHtml;
+            });
+            
+            updateGemDisplay();
+        }
+
+        function updateGemDisplay() {
+            document.getElementById('sapphireDisplay').textContent = `Gema Azul: ${userGems}`;
+            document.getElementById('decomposeGems').textContent = userGems;
+        }
+
+        // ==================== FUNÇÃO DE GIRAR ====================
+        function spinWheel() {
+            if (isSpinning) {
+                stopSpin();
+                return;
+            }
+            
+            if (userGems < currentPrice) {
+                alert('Gemas insuficientes!');
+                return;
+            }
+            
+            const availableItems = WHEEL_ITEMS.filter(item => !obtainedItems.includes(item.id));
+            if (availableItems.length === 0) {
+                alert('Você já ganhou todos os itens! Use o reset para começar de novo.');
+                return;
+            }
+            
+            // Gasta as gemas
+            userGems -= currentPrice;
+            spinCounter++;
+            updatePrice();
+            updateGemDisplay();
+            
+            isSpinning = true;
+            document.getElementById('spinBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block';
+            
+            currentSlot = 1;
+            spinCount = 0;
+            
+            document.querySelectorAll('.slot-item').forEach(slot => {
+                slot.classList.remove('selecting');
+            });
+            
+            const randomIndex = Math.floor(Math.random() * availableItems.length);
+            const wonItem = availableItems[randomIndex];
+            targetSlot = WHEEL_ITEMS.findIndex(item => item.id === wonItem.id) + 1;
+            
+            console.log(`Item alvo: ${wonItem.name} (slot ${targetSlot})`);
+            
+            spinInterval = setInterval(() => {
+                document.querySelectorAll('.slot-item').forEach(slot => {
+                    slot.classList.remove('selecting');
+                });
+                
+                const currentSlotElement = document.querySelector(`.slot-${currentSlot}`);
+                if (currentSlotElement) {
+                    currentSlotElement.classList.add('selecting');
+                }
+                
+                playTick();
+                
+                currentSlot++;
+                if (currentSlot > 14) {
+                    currentSlot = 1;
+                    spinCount++;
+                    
+                    if (spinCount >= 3) {
+                        clearInterval(spinInterval);
+                        
+                        spinInterval = setInterval(() => {
+                            document.querySelectorAll('.slot-item').forEach(slot => {
+                                slot.classList.remove('selecting');
+                            });
+                            
+                            const currentSlotElement = document.querySelector(`.slot-${currentSlot}`);
+                            if (currentSlotElement) {
+                                currentSlotElement.classList.add('selecting');
+                            }
+                            
+                            playTick();
+                            
+                            if (currentSlot === targetSlot) {
+                                clearInterval(spinInterval);
+                                spinInterval = null;
+                                finishSpin(wonItem);
+                                return;
+                            }
+                            
+                            currentSlot++;
+                            if (currentSlot > 14) currentSlot = 1;
+                            
+                        }, 200);
+                        
+                        return;
+                    }
+                }
+            }, 100);
+        }
+
+        function stopSpin() {
+            if (spinInterval) {
+                clearInterval(spinInterval);
+                spinInterval = null;
+            }
+            
+            isSpinning = false;
+            document.getElementById('spinBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            
+            document.querySelectorAll('.slot-item').forEach(slot => {
+                slot.classList.remove('selecting');
+            });
+        }
+
+        function finishSpin(wonItem) {
+            isSpinning = false;
+            document.getElementById('spinBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            
+            obtainedItems.push(wonItem.id);
+            
+            inventoryItems.push({
+                id: Date.now(),
+                itemId: wonItem.id,
+                name: wonItem.name,
+                image: wonItem.image,
+                duration: wonItem.duration,
+                rarity: wonItem.rarity,
+                type: wonItem.type,
+                value: wonItem.value,
+                date: new Date().toLocaleString()
+            });
+            
+            historyItems.unshift({
+                player: "Você",
+                item: wonItem.name,
+                duration: wonItem.duration,
+                date: new Date().toLocaleString()
+            });
+            
+            initializeWheel();
+            playWin();
+            showResult(wonItem);
+            
+            document.getElementById('winnerText').textContent = `[Você] acaba de ganhar [${wonItem.name} (${wonItem.duration})] na Roleta VIP Zeta!`;
+        }
+
+        // ==================== FUNÇÕES DE RESET ====================
+        function resetWheel() {
+            if (resetCount <= 0) {
+                alert('Limite de resets atingido!');
+                return;
+            }
+            
+            resetCount--;
+            document.getElementById('resetCount').textContent = `${resetCount}/10`;
+            
+            obtainedItems = [];
+            resetPrice(); // RESETA O PREÇO PARA 1
+            initializeWheel();
+            
+            document.getElementById('winnerText').textContent = 'Roleta resetada! Todos os itens estão disponíveis novamente.';
+        }
+
+        // ==================== FUNÇÕES DE POPUP ====================
+        function showResult(item) {
+            const popup = document.getElementById('openPopup');
+            const resultSlot = document.getElementById('resultSlot');
+            
+            resultSlot.innerHTML = `
+                <div class="slot-item rarity-${item.rarity}" style="position:absolute;top:0;left:0;width:285px;height:160px;">
+                    <div class="slot-bg"></div>
+                    <div class="slot-content">
+                        <div class="item-image"><img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_${item.image}.png" alt=""></div>
+                        <div class="item-name">${item.name}</div>
+                        <div class="item-duration">${item.duration}</div>
+                    </div>
+                </div>
+            `;
+            
+            popup.style.display = 'flex';
+        }
+
+        function closePopup() {
+            document.getElementById('openPopup').style.display = 'none';
+        }
+
+        // ==================== FUNÇÕES DO STORAGE ====================
+        function openStoragePopup() {
+            renderStorageSlots();
+            document.getElementById('storagePopup').style.display = 'block';
+        }
+
+        function closeStoragePopup() {
+            document.getElementById('storagePopup').style.display = 'none';
+        }
+
+        function renderStorageSlots() {
+            const container = document.getElementById('storageSlots');
+            container.innerHTML = '';
+            
+            inventoryItems.forEach((item, index) => {
+                const slotHtml = `
+                    <div class="storage-slot rarity-${item.rarity}" data-slot="${index + 1}" data-inventory-id="${item.id}" data-dismantle="0" data-blocked="false">
+                        <div class="slot-box">
+                            <div class="slot-item" style="--slot-aspect: 1.7813;">
+                                <div class="slot-bg"></div>
+                                <div class="item-image">
+                                    <img src="https://zetacf.net/assets/images/BIGITEMICON/BIGITEMICON_${item.image}.png" alt="">
+                                </div>
+                                <div class="item-name">${item.name}</div>
+                                <div class="item-duration">${item.duration}</div>
+                                <input type="checkbox" class="slot-checkbox" onchange="toggleSelectItem(${item.id})">
+                            </div>
+                            <div class="slot-footer">
+                                <span class="footer-label">Pode desmontar</span>
+                                <span class="footer-value">
+                                    <img src="/assets/images/Roleta/VIP/GachaType_B/Sapphire.png" alt="Pontos">
+                                    <span class="footer-points">${item.value}</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += slotHtml;
+            });
+        }
+
+        function toggleSelectItem(itemId) {
+            if (selectedSlots.includes(itemId)) {
+                selectedSlots = selectedSlots.filter(id => id !== itemId);
+            } else {
+                if (selectedSlots.length < 12) {
+                    selectedSlots.push(itemId);
+                } else {
+                    alert('Máximo de 12 itens selecionados!');
+                }
+            }
+            
+            document.getElementById('selectedCount').textContent = `${selectedSlots.length}/12`;
+            document.getElementById('decomposeBtn').disabled = selectedSlots.length === 0;
+            document.getElementById('moveBtn').disabled = selectedSlots.length === 0;
+        }
+
+        function toggleSelectAll() {
+            const allIds = inventoryItems.map(item => item.id);
+            
+            if (selectedSlots.length === inventoryItems.length) {
+                selectedSlots = [];
+                document.getElementById('selectAllImage').src = "https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/CheckBigOff.png";
+            } else {
+                selectedSlots = [...allIds];
+                document.getElementById('selectAllImage').src = "https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/CheckBigOn.png";
+            }
+            
+            document.getElementById('selectedCount').textContent = `${selectedSlots.length}/12`;
+            document.getElementById('decomposeBtn').disabled = selectedSlots.length === 0;
+            document.getElementById('moveBtn').disabled = selectedSlots.length === 0;
+        }
+
+        function decomposeItems() {
+            if (selectedSlots.length === 0) return;
+            
+            let totalGems = 0;
+            
+            selectedSlots.forEach(id => {
+                const item = inventoryItems.find(i => i.id === id);
+                if (item) totalGems += item.value;
+            });
+            
+            inventoryItems = inventoryItems.filter(item => !selectedSlots.includes(item.id));
+            userGems += totalGems;
+            
+            selectedSlots = [];
+            updateGemDisplay();
+            renderStorageSlots();
+            
+            document.getElementById('selectedCount').textContent = `0/12`;
+            document.getElementById('decomposeBtn').disabled = true;
+            document.getElementById('moveBtn').disabled = true;
+            document.getElementById('selectAllImage').src = "https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/CheckBigOff.png";
+            
+            alert(`Desmontado! Você ganhou ${totalGems} gemas.`);
+        }
+
+        // ==================== NOVA FUNÇÃO: TRANSFERIR ====================
+        function moveToInventory() {
+            if (selectedSlots.length === 0) return;
+            
+            // Simula transferência para o jogo (remove do baú)
+            inventoryItems = inventoryItems.filter(item => !selectedSlots.includes(item.id));
+            
+            selectedSlots = [];
+            renderStorageSlots();
+            
+            document.getElementById('selectedCount').textContent = `0/12`;
+            document.getElementById('decomposeBtn').disabled = true;
+            document.getElementById('moveBtn').disabled = true;
+            document.getElementById('selectAllImage').src = "https://zetacf.net/assets/images/Roleta/VIP/GachaType_B/common/CheckBigOff.png";
+            
+            // Mensagem de sucesso
+            alert('✅ Itens transferidos para o jogo com sucesso!');
+            
+            // Atualiza a mensagem do vencedor
+            document.getElementById('winnerText').textContent = 'Itens transferidos para o inventário do jogo!';
+        }
+
+        // ==================== FUNÇÕES DO HISTÓRICO ====================
+        function openHistoryPopup() {
+            renderHistory();
+            document.getElementById('historyPopup').style.display = 'block';
+        }
+
+        function closeHistoryPopup() {
+            document.getElementById('historyPopup').style.display = 'none';
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyList');
+            const noHistoryMsg = document.getElementById('noHistoryMessage');
+            
+            if (historyItems.length === 0) {
+                noHistoryMsg.style.display = 'block';
+                container.innerHTML = '';
+                return;
+            }
+            
+            noHistoryMsg.style.display = 'none';
+            
+            let html = '';
+            historyItems.forEach(item => {
+                html += `
+                    <div class="history-item">
+                        <span class="player">${item.player}</span>
+                        <span class="item">${item.item}</span>
+                        <span class="duration">${item.duration}</span>
+                        <span class="date">${item.date}</span>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        // ==================== EVENT LISTENERS ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeWheel();
+            updateGemDisplay();
+            updatePrice();
+            
+            document.getElementById('buySapphireBtn').addEventListener('click', () => {
+                userGems += 100;
+                updateGemDisplay();
+                document.getElementById('winnerText').textContent = `[Você] adicionou 100 gemas! Total: ${userGems}`;
+            });
+        });
+    </script>
+
+</body></html>
